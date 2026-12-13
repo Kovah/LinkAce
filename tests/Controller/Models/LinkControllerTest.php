@@ -141,8 +141,34 @@ class LinkControllerTest extends TestCase
             'visibility' => 1,
         ])->assertRedirect('links/2');
 
-        $flashMessages = session('flash_notification', collect());
-        $flashMessages->contains('message', trans('link.duplicates_found'));
+        $this->get('links/2')
+            ->assertOk()
+            ->assertSee(trans('link.duplicates_found'))
+            ->assertSee('<a href="http://localhost/links/1">example.com</a>', false);
+    }
+
+    public function test_store_request_escapes_urls_of_duplicates(): void
+    {
+        $victim = auth()->user();
+
+        // Laravel's url rule rejects "<" in the host, but URLs with markup may still exist from older versions or imports
+        $attacker = User::factory()->create();
+        Link::factory()->for($attacker)->create([
+            'url' => 'http://x<svg/onload=alert(1)//example.com',
+            'visibility' => ModelAttribute::VISIBILITY_INTERNAL,
+        ]);
+
+        $response = $this->actingAs($victim)->post('links', [
+            'url' => 'https://example.com',
+            'visibility' => ModelAttribute::VISIBILITY_PRIVATE,
+        ]);
+
+        $this->get($response->headers->get('Location'))
+            ->assertOk()
+            ->assertSee(trans('link.added_successfully'))
+            ->assertSee(trans('link.duplicates_found'))
+            ->assertSee('x&lt;svg/onload=alert(1)//example.com', false)
+            ->assertDontSee('<svg/onload=alert(1)', false);
     }
 
     public function test_store_request_with_existing_private_link(): void
