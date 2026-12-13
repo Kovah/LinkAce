@@ -78,9 +78,12 @@ class LinkRepository
         return $link;
     }
 
-    public static function bulkUpdate(array $models, array $data): Collection
+    /**
+     * @param class-string<Link> $modelClass The API passes ApiLink, so that the API policy checks token abilities
+     */
+    public static function bulkUpdate(array $models, array $data, string $modelClass = Link::class): Collection
     {
-        $links = Link::whereIn('id', $models)->with([
+        $links = $modelClass::whereIn('id', $models)->with([
             'tags:id',
             'lists:id',
         ])->get();

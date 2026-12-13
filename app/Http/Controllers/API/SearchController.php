@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Traits\SearchesLinks;
 use App\Http\Requests\SearchRequest;
 use App\Models\Api\ApiLink;
+use App\Models\Api\ApiLinkList;
+use App\Models\Api\ApiTag;
 use App\Search\SearchBackendManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -47,6 +49,8 @@ class SearchController extends Controller
      */
     public function searchByTags(Request $request): JsonResponse
     {
+        $this->authorize('viewAny', ApiTag::class);
+
         $tags = app(SearchBackendManager::class)->backend()->searchTags($request);
 
         return response()->json($tags);
@@ -62,6 +66,8 @@ class SearchController extends Controller
      */
     public function searchByLists(Request $request): JsonResponse
     {
+        $this->authorize('viewAny', ApiLinkList::class);
+
         $tags = app(SearchBackendManager::class)->backend()->searchLists($request);
 
         return response()->json($tags);

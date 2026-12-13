@@ -32,9 +32,15 @@ class ListRepository
         return $list;
     }
 
-    public static function bulkUpdate(array $models, array $data): \Illuminate\Support\Collection
-    {
-        $lists = LinkList::whereIn('id', $models)->get();
+    /**
+     * @param class-string<LinkList> $modelClass The API passes ApiLinkList, so that the API policy checks token abilities
+     */
+    public static function bulkUpdate(
+        array $models,
+        array $data,
+        string $modelClass = LinkList::class
+    ): \Illuminate\Support\Collection {
+        $lists = $modelClass::whereIn('id', $models)->get();
 
         return $lists->map(function (LinkList $list) use ($data) {
             if (!auth()->user()->can('update', $list)) {

@@ -2,7 +2,10 @@
 
 namespace Tests\Controller\API;
 
+use App\Enums\ApiToken;
+use App\Enums\ModelAttribute;
 use App\Models\Tag;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 class SearchTagsTest extends ApiTestCase
@@ -92,5 +95,32 @@ class SearchTagsTest extends ApiTestCase
                 $tag->id => $tag->name,
                 $tag2->id => $tag2->name,
             ]);
+    }
+
+    /*
+     * Tests for system tokens
+     */
+
+    public function test_search_by_system_without_permission(): void
+    {
+        Tag::factory()->for(User::getSystemUser())->create(['name' => 'system-public-entry']);
+        $this->createSystemToken();
+
+        $this->getJsonAuthorized('api/v2/search/tags?query=system', useSystemToken: true)
+            ->assertJsonMissing(['system-public-entry']);
+    }
+
+    public function test_search_by_system_without_private_access(): void
+    {
+        $public = Tag::factory()->for(User::getSystemUser())->create(['name' => 'system-public-entry']);
+        Tag::factory()->for(User::getSystemUser())->create([
+            'name' => 'system-private-entry',
+            'visibility' => ModelAttribute::VISIBILITY_PRIVATE,
+        ]);
+        $this->createSystemToken([ApiToken::ABILITY_TAGS_READ]);
+
+        $this->getJsonAuthorized('api/v2/search/tags?query=system', useSystemToken: true)
+            ->assertOk()
+            ->assertExactJson([$public->id => $public->name]);
     }
 }

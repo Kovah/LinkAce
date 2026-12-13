@@ -2,7 +2,10 @@
 
 namespace Tests\Controller\API;
 
+use App\Enums\ApiToken;
+use App\Enums\ModelAttribute;
 use App\Models\LinkList;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 class SearchListsTest extends ApiTestCase
@@ -86,5 +89,32 @@ class SearchListsTest extends ApiTestCase
                 $list->id => $list->name,
                 $list2->id => $list2->name,
             ]);
+    }
+
+    /*
+     * Tests for system tokens
+     */
+
+    public function test_search_by_system_without_permission(): void
+    {
+        LinkList::factory()->for(User::getSystemUser())->create(['name' => 'system-public-entry']);
+        $this->createSystemToken();
+
+        $this->getJsonAuthorized('api/v2/search/lists?query=system', useSystemToken: true)
+            ->assertJsonMissing(['system-public-entry']);
+    }
+
+    public function test_search_by_system_without_private_access(): void
+    {
+        $public = LinkList::factory()->for(User::getSystemUser())->create(['name' => 'system-public-entry']);
+        LinkList::factory()->for(User::getSystemUser())->create([
+            'name' => 'system-private-entry',
+            'visibility' => ModelAttribute::VISIBILITY_PRIVATE,
+        ]);
+        $this->createSystemToken([ApiToken::ABILITY_LISTS_READ]);
+
+        $this->getJsonAuthorized('api/v2/search/lists?query=system', useSystemToken: true)
+            ->assertOk()
+            ->assertExactJson([$public->id => $public->name]);
     }
 }
