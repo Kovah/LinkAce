@@ -51,7 +51,7 @@ class ListController extends Controller
         $this->orderDir = $request->input('orderDir', 'desc');
         $this->checkOrdering();
 
-        $links = $list->links()->publicOnly();
+        $links = $list->links()->publicOnly()->with(['tags' => fn ($query) => $query->publicOnly()]);
 
         if ($this->orderBy === 'random') {
             $links->inRandomOrder();

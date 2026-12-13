@@ -333,4 +333,16 @@ class ListControllerTest extends TestCase
             ->assertSee('1 Link in this List')
             ->assertDontSee('2 Links in this List');
     }
+
+    public function test_detail_view_hides_private_tags_of_other_users(): void
+    {
+        [, , $list] = $this->createPublicLinkWithTagsOfAllVisibilities();
+
+        foreach ([Link::DISPLAY_CARDS, Link::DISPLAY_LIST_SIMPLE, Link::DISPLAY_LIST_DETAILED] as $displayMode) {
+            $this->get('lists/' . $list->id . '?link-display=' . $displayMode)
+                ->assertOk()
+                ->assertSee('owner-public-link')
+                ->assertDontSee('owner-private-tag');
+        }
+    }
 }
