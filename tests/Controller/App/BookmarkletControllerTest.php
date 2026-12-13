@@ -2,8 +2,10 @@
 
 namespace Tests\Controller\App;
 
+use App\Actions\Fortify\ResetUserPassword;
 use App\Enums\ModelAttribute;
 use App\Models\Link;
+use App\Models\Tag;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -100,5 +102,25 @@ class BookmarkletControllerTest extends TestCase
             ->assertSee('/links/0/edit')
             ->assertDontSee('/links/' . $deletedLink->id . '/edit')
             ->assertDontSee('name="id" class="link-exists-restore-id" value="' . $deletedLink->id . '"', false);
+    }
+
+    public function test_bookmarklet_rejects_session_after_password_reset(): void
+    {
+        $user = User::factory()->create();
+        $privateTag = Tag::factory()->for($user)->create([
+            'name' => 'my-private-tag',
+            'visibility' => ModelAttribute::VISIBILITY_PRIVATE,
+        ]);
+
+        $this->actingAs($user)->get('bookmarklet/add?u=https://example.com')->assertOk()->assertSee($privateTag->name);
+
+        // The password is reset from another session
+        (new ResetUserPassword())->reset($user, [
+            'password' => 'newPassword',
+            'password_confirmation' => 'newPassword',
+        ]);
+
+        $this->get('bookmarklet/add?u=https://example.com')->assertDontSee($privateTag->name);
+        $this->assertGuest();
     }
 }

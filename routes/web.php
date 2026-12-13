@@ -37,6 +37,7 @@ use App\Http\Controllers\Setup\RequirementsController;
 use App\Http\Controllers\SocialiteController;
 use App\Http\Middleware\SettingsMiddleware;
 use Illuminate\Support\Facades\Route;
+use Laravel\Sanctum\Http\Middleware\AuthenticateSession as SanctumAuthenticateSession;
 use Rap2hpoutre\LaravelLogViewer\LogViewerController;
 
 // Frontpage
@@ -62,7 +63,8 @@ Route::prefix('setup')->group(function () {
 });
 
 // Bookmarklet routes
-Route::prefix('bookmarklet')->group(function () {
+// The controller handles guests itself, but sessions must still end after password changes
+Route::prefix('bookmarklet')->middleware('auth.session')->group(function () {
     Route::get('add', [BookmarkletController::class, 'getLinkAddForm'])->name('bookmarklet-add');
     Route::get('show', [BookmarkletController::class, 'getCompleteView'])->name('bookmarklet-complete');
     Route::get('login', [BookmarkletController::class, 'getLoginForm'])->name('bookmarklet-login');
@@ -80,7 +82,8 @@ Route::post('auth/register', [RegistrationController::class, 'register'])
 Route::get('/auth/sso/{provider}/redirect', [SocialiteController::class, 'redirect'])->name('auth.sso.redirect');
 Route::any('/auth/sso/{provider}/callback', [SocialiteController::class, 'callback'])->name('auth.sso.callback');
 
-Route::group(['middleware' => 'auth:sanctum'], function () {
+// Feeds accept API tokens and sessions. Sanctum's session check ends sessions after password changes but ignores tokens
+Route::group(['middleware' => ['auth:sanctum', SanctumAuthenticateSession::class]], function () {
     Route::get('links/feed', [FeedController::class, 'links'])->name('links.feed');
     Route::get('lists/feed', [FeedController::class, 'lists'])->name('lists.feed');
     Route::get('lists/{list}/feed', [FeedController::class, 'listLinks'])->name('lists.links.feed');
