@@ -13,6 +13,7 @@ class RegisterRequest extends FormRequest
 
     public function rules(): array
     {
-        return array_merge(['token' => ['required']], CreateNewUser::rules());
+        // The token must be a string, as MySQL and MariaDB would compare an integer numerically with the stored tokens
+        return array_merge(['token' => ['required', 'string']], CreateNewUser::rules());
     }
 }
