@@ -151,13 +151,12 @@ class LinkControllerTest extends TestCase
     {
         $victim = auth()->user();
 
-        // Laravel's url rule accepts "<" in the host, so another user can store a URL with markup
+        // Laravel's url rule rejects "<" in the host, but URLs with markup may still exist from older versions or imports
         $attacker = User::factory()->create();
-        $this->actingAs($attacker)->post('links', [
+        Link::factory()->for($attacker)->create([
             'url' => 'http://x<svg/onload=alert(1)//example.com',
             'visibility' => ModelAttribute::VISIBILITY_INTERNAL,
-        ])->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('links', ['url' => 'http://x<svg/onload=alert(1)//example.com']);
+        ]);
 
         $response = $this->actingAs($victim)->post('links', [
             'url' => 'https://example.com',
@@ -693,5 +692,15 @@ class LinkControllerTest extends TestCase
         $this->get('links?link-display=2')->assertSee('link-simple');
         $userSettings = app(UserSettings::class);
         $this->assertSame($userSettings->link_display_mode, Link::DISPLAY_LIST_SIMPLE);
+    }
+
+    public function test_simple_display_escapes_domain(): void
+    {
+        Link::factory()->create(['url' => 'https://ex<plaintext>ample.com/']);
+
+        $this->get('links?link-display=2')
+            ->assertOk()
+            ->assertSee('ex&lt;plaintext&gt;ample.com', false)
+            ->assertDontSee('>ex<plaintext>ample.com<', false);
     }
 }
