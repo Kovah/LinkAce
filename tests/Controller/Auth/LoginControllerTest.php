@@ -73,4 +73,31 @@ class LoginControllerTest extends TestCase
 
         $response->assertRedirect(route('auth.sso.redirect', ['provider' => 'authentik']));
     }
+
+    public function test_login_submit_is_rejected_when_regular_login_is_disabled(): void
+    {
+        config(['auth.sso.enabled' => true]);
+        config(['auth.sso.regular_login_disabled' => true]);
+
+        // An account that was linked to SSO later still has its old password
+        $user = User::factory()->create([
+            'sso_id' => 'sso-user-1',
+            'sso_provider' => 'authentik',
+        ]);
+
+        $this->post('login', [
+            'email' => $user->email,
+            'password' => 'secretpassword',
+        ]);
+
+        $this->assertGuest();
+    }
+
+    public function test_login_view_stays_available_when_regular_login_is_disabled(): void
+    {
+        config(['auth.sso.enabled' => true]);
+        config(['auth.sso.regular_login_disabled' => true]);
+
+        $this->get('login')->assertOk();
+    }
 }
