@@ -32,9 +32,15 @@ class TagRepository
         return $tag;
     }
 
-    public static function bulkUpdate(array $models, array $data): \Illuminate\Support\Collection
-    {
-        $tags = Tag::whereIn('id', $models)->get();
+    /**
+     * @param class-string<Tag> $modelClass The API passes ApiTag, so that the API policy checks token abilities
+     */
+    public static function bulkUpdate(
+        array $models,
+        array $data,
+        string $modelClass = Tag::class
+    ): \Illuminate\Support\Collection {
+        $tags = $modelClass::whereIn('id', $models)->get();
 
         return $tags->map(function (Tag $tag) use ($data) {
             if (!auth()->user()->can('update', $tag)) {
