@@ -27,4 +27,4 @@ spec:
                 - name: {{ .Release.Name }}-app-logs
                   mountPath: "/app/storage/logs"
                 - name: {{ .Release.Name }}-app-backups
-                  mountPath: "/app/storage/app/backups/LinkAce"
+                  mountPath: "/app/storage/app/backups"

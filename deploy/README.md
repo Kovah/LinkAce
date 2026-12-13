@@ -80,6 +80,18 @@ cd deploy
 helm upgrade linkace ./linkace
 ```
 
+#### Upgrading to chart version 1.2.0
+
+Before chart version 1.2.0, the backup volume was mounted at `/app/storage/app/backups/LinkAce`. Backups are stored in a folder named after `APP_NAME` (default: `linkace-backup`), so they were only kept on the volume if you had set `APP_NAME=LinkAce`. The volume is now mounted at `/app/storage/app/backups`, so backups are kept for any `APP_NAME`.
+
+If you had set `APP_NAME=LinkAce`, your existing backups are now in the root of the volume. Move them into the `LinkAce` folder once after the upgrade, so LinkAce can list and clean them up again. Use `kubectl get deployments` to find the name of the LinkAce deployment:
+
+```bash
+kubectl exec deploy/<linkace-deployment> -- sh -c 'cd /app/storage/app/backups && mkdir -p LinkAce && mv *.zip LinkAce/'
+```
+
+If you did not set `APP_NAME`, there is nothing to move.
+
 ### Remove an existing LinkAce deployment
 
 ```bash
