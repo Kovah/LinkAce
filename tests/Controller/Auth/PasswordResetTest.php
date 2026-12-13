@@ -132,4 +132,48 @@ class PasswordResetTest extends TestCase
         $this->get('dashboard')->assertRedirect('login');
         $this->assertGuest();
     }
+
+    public function test_forgot_password_request_is_rejected_when_regular_login_is_disabled(): void
+    {
+        Notification::fake();
+        config(['auth.sso.enabled' => true]);
+        config(['auth.sso.regular_login_disabled' => true]);
+
+        User::factory()->create([
+            'email' => 'reset@linkace.org',
+            'password' => null,
+            'sso_id' => 'sso-user-1',
+            'sso_provider' => 'authentik',
+        ]);
+
+        $this->post('forgot-password', [
+            'email' => 'reset@linkace.org',
+        ]);
+
+        Notification::assertNothingSent();
+    }
+
+    public function test_password_reset_request_is_rejected_when_regular_login_is_disabled(): void
+    {
+        config(['auth.sso.enabled' => true]);
+        config(['auth.sso.regular_login_disabled' => true]);
+
+        $user = User::factory()->create([
+            'email' => 'reset@linkace.org',
+            'password' => null,
+            'sso_id' => 'sso-user-1',
+            'sso_provider' => 'authentik',
+        ]);
+
+        $token = app('auth.password.broker')->createToken($user);
+
+        $this->post('reset-password', [
+            'token' => $token,
+            'email' => 'reset@linkace.org',
+            'password' => 'newPassword',
+            'password_confirmation' => 'newPassword',
+        ]);
+
+        $this->assertNull($user->refresh()->password);
+    }
 }

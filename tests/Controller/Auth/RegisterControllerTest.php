@@ -181,4 +181,28 @@ class RegisterControllerTest extends TestCase
 
         $this->assertDatabaseMissing('users', ['name' => 'raceloser']);
     }
+
+    /**
+     * MySQL and MariaDB compare a text column numerically with an integer, so a JSON integer like 0 matches every
+     * token that starts with a letter. SQLite does not do this, so the test checks that such input is rejected.
+     */
+    public function test_registration_with_a_non_string_token_is_rejected(): void
+    {
+        $invitation = CreateUserInvitation::run('invitation@linkace.org');
+        Auth::logout();
+
+        foreach ([0, 1, true, [0]] as $token) {
+            $this->postJson('auth/register', [
+                'token' => $token,
+                'email' => 'invitation@linkace.org',
+                'name' => 'testuser',
+                'password' => 'sometestpassword',
+                'password_confirmation' => 'sometestpassword',
+            ])->assertJsonValidationErrors(['token']);
+        }
+
+        $this->assertGuest();
+        $this->assertDatabaseMissing('users', ['email' => 'invitation@linkace.org']);
+        $this->assertNull($invitation->refresh()->created_user_id);
+    }
 }
