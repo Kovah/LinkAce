@@ -105,4 +105,32 @@ trait PreparesTestData
 
         return [$note, $note2, $note3, $otherUser];
     }
+
+    /**
+     * Creates a public link of another user that carries a public, an internal and a private tag
+     * and is part of a public list.
+     *
+     * @return array{0: Link, 1: Tag, 2: LinkList}
+     */
+    public function createPublicLinkWithTagsOfAllVisibilities(): array
+    {
+        $owner = User::factory()->create();
+
+        $publicTag = Tag::factory()->for($owner)->create(['name' => 'owner-public-tag']);
+        $internalTag = Tag::factory()->for($owner)->create([
+            'name' => 'owner-internal-tag',
+            'visibility' => ModelAttribute::VISIBILITY_INTERNAL,
+        ]);
+        $privateTag = Tag::factory()->for($owner)->create([
+            'name' => 'owner-private-tag',
+            'visibility' => ModelAttribute::VISIBILITY_PRIVATE,
+        ]);
+        $list = LinkList::factory()->for($owner)->create(['name' => 'owner-public-list']);
+
+        $link = Link::factory()->for($owner)->create(['title' => 'owner-public-link']);
+        $link->tags()->sync([$publicTag->id, $internalTag->id, $privateTag->id]);
+        $link->lists()->sync([$list->id]);
+
+        return [$link, $publicTag, $list];
+    }
 }

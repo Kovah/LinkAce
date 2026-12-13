@@ -3,13 +3,16 @@
 namespace Tests\Controller\Guest;
 
 use App\Models\Tag;
+use App\Models\Link;
 use App\Models\User;
 use App\Settings\SystemSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Controller\Traits\PreparesTestData;
 use Tests\TestCase;
 
 class TagControllerTest extends TestCase
 {
+    use PreparesTestData;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -84,5 +87,18 @@ class TagControllerTest extends TestCase
 
         $this->get('guest/tags?filter=testTag2')->assertSee('testTag2')
             ->assertDontSee('testTag1');
+    }
+
+    public function test_detail_view_hides_non_public_tags_of_links(): void
+    {
+        [, $publicTag] = $this->createPublicLinkWithTagsOfAllVisibilities();
+
+        foreach ([Link::DISPLAY_CARDS, Link::DISPLAY_LIST_SIMPLE, Link::DISPLAY_LIST_DETAILED] as $displayMode) {
+            $this->get('guest/tags/' . $publicTag->id . '?link-display=' . $displayMode)
+                ->assertOk()
+                ->assertSee('owner-public-link')
+                ->assertDontSee('owner-internal-tag')
+                ->assertDontSee('owner-private-tag');
+        }
     }
 }
