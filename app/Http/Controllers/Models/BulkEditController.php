@@ -38,8 +38,9 @@ class BulkEditController extends Controller
         $models = explode(',', $request->input('models'));
 
         $data = $request->input();
-        $data['tags'] = json_decode($data['tags']) ?? [];
-        $data['lists'] = json_decode($data['lists']) ?? [];
+        // An untouched select is sent empty, which arrives here as null
+        $data['tags'] = json_decode($data['tags'] ?? '[]') ?? [];
+        $data['lists'] = json_decode($data['lists'] ?? '[]') ?? [];
         $results = LinkRepository::bulkUpdate($models, $data);
 
         $successCount = $results->filter(fn($e) => $e !== null)->count();
