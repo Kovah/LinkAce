@@ -86,7 +86,7 @@ class TagController extends Controller
         $this->orderDir = $request->input('orderDir', 'desc');
         $this->checkOrdering();
 
-        $links = $tag->links()->visibleForUser();
+        $links = $tag->links()->visibleForUser()->with(['tags' => fn ($query) => $query->visibleForUser()]);
 
         if ($this->orderBy === 'random') {
             $links->inRandomOrder();

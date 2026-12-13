@@ -57,7 +57,7 @@ class TagController extends Controller
         $this->orderDir = $request->input('orderDir', 'desc');
         $this->checkOrdering();
 
-        $links = $tag->links()->publicOnly();
+        $links = $tag->links()->publicOnly()->with(['tags' => fn ($query) => $query->publicOnly()]);
 
         if ($this->orderBy === 'random') {
             $links->inRandomOrder();

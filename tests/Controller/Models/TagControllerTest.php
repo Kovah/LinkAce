@@ -334,4 +334,16 @@ class TagControllerTest extends TestCase
                 'ATag',
             ]);
     }
+
+    public function test_detail_view_hides_private_tags_of_other_users(): void
+    {
+        [, $publicTag] = $this->createPublicLinkWithTagsOfAllVisibilities();
+
+        foreach ([Link::DISPLAY_CARDS, Link::DISPLAY_LIST_SIMPLE, Link::DISPLAY_LIST_DETAILED] as $displayMode) {
+            $this->get('tags/' . $publicTag->id . '?link-display=' . $displayMode)
+                ->assertOk()
+                ->assertSee('owner-public-link')
+                ->assertDontSee('owner-private-tag');
+        }
+    }
 }

@@ -2,6 +2,7 @@
 
 namespace Tests\Controller\API;
 
+use App\Enums\ApiToken;
 use App\Enums\ModelAttribute;
 use App\Models\Link;
 use App\Models\LinkList;
@@ -10,6 +11,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
+use Laravel\Sanctum\Sanctum;
 use Tests\Controller\Traits\PreparesTestData;
 use Tests\TestCase;
 
@@ -302,6 +304,160 @@ class BulkEditApiTest extends TestCase
         $this->assertNotNull($tags[0]->deleted_at);
         $this->assertNotNull($tags[1]->deleted_at);
         $this->assertNull($otherTag->deleted_at);
+    }
+
+    /*
+     * Tests for system tokens
+     */
+
+    public function test_links_edit_by_system_without_permission(): void
+    {
+        $link = Link::factory()->for(User::getSystemUser())->create([
+            'visibility' => ModelAttribute::VISIBILITY_PRIVATE,
+        ]);
+        Sanctum::actingAs(User::getSystemUser(), [ApiToken::ABILITY_SYSTEM_ACCESS, ApiToken::ABILITY_LINKS_READ]);
+
+        $this->patchJson('api/v2/bulk/links', [
+            'models' => [$link->id],
+            'tags' => [],
+            'tags_mode' => 'replace',
+            'lists' => [],
+            'lists_mode' => 'replace',
+            'visibility' => ModelAttribute::VISIBILITY_PUBLIC,
+        ])->assertJsonMissing(['url' => $link->url]);
+
+        $this->assertEquals(ModelAttribute::VISIBILITY_PRIVATE, $link->refresh()->visibility);
+    }
+
+    public function test_links_edit_by_system_without_private_access(): void
+    {
+        $link = Link::factory()->for(User::getSystemUser())->create([
+            'visibility' => ModelAttribute::VISIBILITY_PRIVATE,
+        ]);
+        Sanctum::actingAs(User::getSystemUser(), [
+            ApiToken::ABILITY_SYSTEM_ACCESS,
+            ApiToken::ABILITY_LINKS_READ,
+            ApiToken::ABILITY_LINKS_UPDATE,
+        ]);
+
+        $this->patchJson('api/v2/bulk/links', [
+            'models' => [$link->id],
+            'tags' => [],
+            'tags_mode' => 'replace',
+            'lists' => [],
+            'lists_mode' => 'replace',
+            'visibility' => ModelAttribute::VISIBILITY_PUBLIC,
+        ])->assertJsonMissing(['url' => $link->url]);
+
+        $this->assertEquals(ModelAttribute::VISIBILITY_PRIVATE, $link->refresh()->visibility);
+    }
+
+    public function test_links_edit_by_system_with_permission(): void
+    {
+        $link = Link::factory()->for(User::getSystemUser())->create([
+            'visibility' => ModelAttribute::VISIBILITY_PRIVATE,
+        ]);
+        Sanctum::actingAs(User::getSystemUser(), [
+            ApiToken::ABILITY_SYSTEM_ACCESS,
+            ApiToken::ABILITY_SYSTEM_ACCESS_PRIVATE,
+            ApiToken::ABILITY_LINKS_READ,
+            ApiToken::ABILITY_LINKS_UPDATE,
+        ]);
+
+        $this->patchJson('api/v2/bulk/links', [
+            'models' => [$link->id],
+            'tags' => [],
+            'tags_mode' => 'replace',
+            'lists' => [],
+            'lists_mode' => 'replace',
+            'visibility' => ModelAttribute::VISIBILITY_PUBLIC,
+        ])->assertOk();
+
+        $this->assertEquals(ModelAttribute::VISIBILITY_PUBLIC, $link->refresh()->visibility);
+    }
+
+    public function test_lists_edit_by_system_without_permission(): void
+    {
+        $list = LinkList::factory()->for(User::getSystemUser())->create([
+            'visibility' => ModelAttribute::VISIBILITY_PRIVATE,
+        ]);
+        Sanctum::actingAs(User::getSystemUser(), [ApiToken::ABILITY_SYSTEM_ACCESS, ApiToken::ABILITY_LISTS_READ]);
+
+        $this->patchJson('api/v2/bulk/lists', [
+            'models' => [$list->id],
+            'visibility' => ModelAttribute::VISIBILITY_PUBLIC,
+        ])->assertJsonMissing(['name' => $list->name]);
+
+        $this->assertEquals(ModelAttribute::VISIBILITY_PRIVATE, $list->refresh()->visibility);
+    }
+
+    public function test_tags_edit_by_system_without_permission(): void
+    {
+        $tag = Tag::factory()->for(User::getSystemUser())->create([
+            'visibility' => ModelAttribute::VISIBILITY_PRIVATE,
+        ]);
+        Sanctum::actingAs(User::getSystemUser(), [ApiToken::ABILITY_SYSTEM_ACCESS, ApiToken::ABILITY_TAGS_READ]);
+
+        $this->patchJson('api/v2/bulk/tags', [
+            'models' => [$tag->id],
+            'visibility' => ModelAttribute::VISIBILITY_PUBLIC,
+        ])->assertJsonMissing(['name' => $tag->name]);
+
+        $this->assertEquals(ModelAttribute::VISIBILITY_PRIVATE, $tag->refresh()->visibility);
+    }
+
+    public function test_deletion_by_system_without_permission(): void
+    {
+        $systemUser = User::getSystemUser();
+        $link = Link::factory()->for($systemUser)->create();
+        $list = LinkList::factory()->for($systemUser)->create();
+        $tag = Tag::factory()->for($systemUser)->create();
+        Sanctum::actingAs($systemUser, [
+            ApiToken::ABILITY_SYSTEM_ACCESS,
+            ApiToken::ABILITY_LINKS_READ,
+            ApiToken::ABILITY_LISTS_READ,
+            ApiToken::ABILITY_TAGS_READ,
+        ]);
+
+        $this->deleteJson('api/v2/bulk/delete', ['models' => [$link->id], 'type' => 'links']);
+        $this->deleteJson('api/v2/bulk/delete', ['models' => [$list->id], 'type' => 'lists']);
+        $this->deleteJson('api/v2/bulk/delete', ['models' => [$tag->id], 'type' => 'tags']);
+
+        $this->assertNull($link->refresh()->deleted_at);
+        $this->assertNull($list->refresh()->deleted_at);
+        $this->assertNull($tag->refresh()->deleted_at);
+    }
+
+    public function test_deletion_by_system_without_private_access(): void
+    {
+        $link = Link::factory()->for(User::getSystemUser())->create([
+            'visibility' => ModelAttribute::VISIBILITY_PRIVATE,
+        ]);
+        Sanctum::actingAs(User::getSystemUser(), [
+            ApiToken::ABILITY_SYSTEM_ACCESS,
+            ApiToken::ABILITY_LINKS_READ,
+            ApiToken::ABILITY_LINKS_DELETE,
+        ]);
+
+        $this->deleteJson('api/v2/bulk/delete', ['models' => [$link->id], 'type' => 'links']);
+
+        $this->assertNull($link->refresh()->deleted_at);
+    }
+
+    public function test_deletion_by_system_with_permission(): void
+    {
+        $link = Link::factory()->for(User::getSystemUser())->create();
+        Sanctum::actingAs(User::getSystemUser(), [
+            ApiToken::ABILITY_SYSTEM_ACCESS,
+            ApiToken::ABILITY_LINKS_READ,
+            ApiToken::ABILITY_LINKS_DELETE,
+        ]);
+
+        $this->deleteJson('api/v2/bulk/delete', ['models' => [$link->id], 'type' => 'links'])
+            ->assertOk()
+            ->assertExactJson([$link->id => true]);
+
+        $this->assertNotNull($link->refresh()->deleted_at);
     }
 
     protected function prepareLinkTestData(): array

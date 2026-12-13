@@ -2,6 +2,7 @@
 
 namespace App\Search;
 
+use App\Enums\ApiToken;
 use App\Models\Link;
 use App\Models\LinkList;
 use App\Models\Tag;
@@ -26,6 +27,7 @@ class DatabaseSearchBackend implements SearchBackend
         }
 
         return Tag::byUser($request->user()->id)
+            ->visibleForUser(privateSystemAccess: $request->user()->tokenCan(ApiToken::ABILITY_SYSTEM_ACCESS_PRIVATE))
             ->where('name', 'like', '%' . $query . '%')
             ->oldest('name')
             ->pluck('name', 'id');
@@ -40,6 +42,7 @@ class DatabaseSearchBackend implements SearchBackend
         }
 
         return LinkList::byUser($request->user()->id)
+            ->visibleForUser(privateSystemAccess: $request->user()->tokenCan(ApiToken::ABILITY_SYSTEM_ACCESS_PRIVATE))
             ->where('name', 'like', '%' . $query . '%')
             ->oldest('name')
             ->pluck('name', 'id');

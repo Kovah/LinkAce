@@ -2,14 +2,17 @@
 
 namespace Tests\Controller\Guest;
 
+use App\Models\Link;
 use App\Models\LinkList;
 use App\Models\User;
 use App\Settings\SystemSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Controller\Traits\PreparesTestData;
 use Tests\TestCase;
 
 class ListControllerTest extends TestCase
 {
+    use PreparesTestData;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -67,5 +70,18 @@ class ListControllerTest extends TestCase
 
         $this->get('guest/lists/1')->assertNotFound();
         $this->get('guest/lists/mylist')->assertNotFound();
+    }
+
+    public function test_detail_view_hides_non_public_tags_of_links(): void
+    {
+        [, , $list] = $this->createPublicLinkWithTagsOfAllVisibilities();
+
+        foreach ([Link::DISPLAY_CARDS, Link::DISPLAY_LIST_SIMPLE, Link::DISPLAY_LIST_DETAILED] as $displayMode) {
+            $this->get('guest/lists/' . $list->id . '?link-display=' . $displayMode)
+                ->assertOk()
+                ->assertSee('owner-public-link')
+                ->assertDontSee('owner-internal-tag')
+                ->assertDontSee('owner-private-tag');
+        }
     }
 }

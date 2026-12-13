@@ -2,6 +2,7 @@
 
 namespace App\Search;
 
+use App\Enums\ApiToken;
 use App\Exceptions\ExternalSearchUnavailableException;
 use App\Models\Link;
 use App\Models\LinkList;
@@ -52,11 +53,14 @@ class ScoutSearchBackend implements SearchBackend
 
         return $this->withExternalSearchErrors(function () use ($request, $query) {
             $userId = $request->user()?->id ?? auth()->id();
+            $privateSystemAccess = (bool) $request->user()?->tokenCan(ApiToken::ABILITY_SYSTEM_ACCESS_PRIVATE);
 
             return Tag::search($query)
                 ->where('user_id', $userId)
                 ->options($this->searchOptions(['name']))
-                ->query(fn ($builder) => $builder->byUser($userId)->oldest('name'))
+                ->query(fn ($builder) => $builder->byUser($userId)
+                    ->visibleForUser(privateSystemAccess: $privateSystemAccess)
+                    ->oldest('name'))
                 ->get()
                 ->pluck('name', 'id');
         }, ['query' => $query, 'model' => Tag::class]);
@@ -72,11 +76,14 @@ class ScoutSearchBackend implements SearchBackend
 
         return $this->withExternalSearchErrors(function () use ($request, $query) {
             $userId = $request->user()?->id ?? auth()->id();
+            $privateSystemAccess = (bool) $request->user()?->tokenCan(ApiToken::ABILITY_SYSTEM_ACCESS_PRIVATE);
 
             return LinkList::search($query)
                 ->where('user_id', $userId)
                 ->options($this->searchOptions(['name', 'description']))
-                ->query(fn ($builder) => $builder->byUser($userId)->oldest('name'))
+                ->query(fn ($builder) => $builder->byUser($userId)
+                    ->visibleForUser(privateSystemAccess: $privateSystemAccess)
+                    ->oldest('name'))
                 ->get()
                 ->pluck('name', 'id');
         }, ['query' => $query, 'model' => LinkList::class]);
