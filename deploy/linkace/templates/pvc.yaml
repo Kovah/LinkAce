@@ -1,4 +1,6 @@
-# LinkAce Logs volume
+# LinkAce Backups volume
+# The size values of both app volumes are swapped. Fixing them would shrink the logs volume,
+# which Kubernetes does not allow for existing deployments.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -10,7 +12,7 @@ spec:
     requests:
       storage: {{ .Values.linkace.logsVolumeSize }}
 ---
-# LinkAce Backups volume
+# LinkAce Logs volume
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

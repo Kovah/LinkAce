@@ -80,6 +80,25 @@ cd deploy
 helm upgrade linkace ./linkace
 ```
 
+#### Upgrading to chart version 1.2.0
+
+Before chart version 1.2.0, the backup volume was mounted at `/app/storage/app/backups/LinkAce`. Backups are stored in a folder named after `APP_NAME` (default: `linkace-backup`), so they were only kept on the volume if you had set `APP_NAME=LinkAce`. The volume is now mounted at `/app/storage/app/backups`, so backups are kept for any `APP_NAME`.
+
+If you had set `APP_NAME=LinkAce`, your existing backups are now in the root of the volume. Move them into the `LinkAce` folder once after the upgrade, so LinkAce can list and clean them up again. Use `kubectl get deployments` to find the name of the LinkAce deployment:
+
+```bash
+kubectl exec deploy/<linkace-deployment> -- sh -c 'cd /app/storage/app/backups && mkdir -p LinkAce && mv *.zip LinkAce/'
+```
+
+If you did not set `APP_NAME`, there is nothing to move.
+
+Before chart version 1.2.0, any value in `.env.k8s` containing a `=` was left out of the Secret. This includes every `APP_KEY` created with `key:generate`, as these end with `=`. Without the key, each LinkAce pod created its own key, which was lost when the pod restarted. Chart version 1.2.0 passes all values correctly and refuses to deploy if `APP_KEY` is missing or still the example value.
+
+After the upgrade, LinkAce uses the `APP_KEY` from `.env.k8s` for the first time:
+
+- All users are logged out once.
+- Users who enabled two-factor authentication before the upgrade cannot log in with it anymore, because it was set up with a key that no longer exists. They have to turn it off and set it up again. If a user cannot log in at all, an administrator can turn it off by clearing the `two_factor_secret` and `two_factor_recovery_codes` columns of the user in the `users` table.
+
 ### Remove an existing LinkAce deployment
 
 ```bash
