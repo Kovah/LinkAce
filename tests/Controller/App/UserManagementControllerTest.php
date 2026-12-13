@@ -154,4 +154,17 @@ class UserManagementControllerTest extends TestCase
 
         $this->assertEquals('test-email@linkace.org', $otherUser->refresh()->email);
     }
+
+    public function test_user_names_in_messages_are_escaped(): void
+    {
+        // Names from SSO providers are not validated, so they may contain markup
+        $otherUser = User::factory()->create(['name' => '<svg/onload=alert(1)>']);
+
+        $this->from('system/users')->patch('system/users/' . $otherUser->id . '/block');
+
+        $this->get('system/users')
+            ->assertOk()
+            ->assertSee(trans('user.block_successful', ['username' => '&lt;svg/onload=alert(1)&gt;']), false)
+            ->assertDontSee('<svg/onload=alert(1)>', false);
+    }
 }

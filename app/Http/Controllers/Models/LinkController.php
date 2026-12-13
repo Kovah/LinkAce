@@ -83,19 +83,13 @@ class LinkController extends Controller
 
         flash(trans('link.added_successfully'), 'success');
 
+        // The duplicates may belong to other users, so they are passed as data and escaped in the alerts view
         $duplicates = $link->searchDuplicateUrls();
         if ($duplicates->isNotEmpty()) {
-            $msg = trans('link.duplicates_found');
-
-            foreach ($duplicates as $duplicateLink) {
-                $msg .= sprintf(
-                    ' <a href="%s">%s</a>,',
-                    route('links.show', ['link' => $duplicateLink]),
-                    $duplicateLink->shortUrl()
-                );
-            }
-
-            flash(trim($msg, ','), 'warning');
+            session()->flash('duplicate_links', $duplicates->map(fn (Link $duplicateLink) => [
+                'url' => route('links.show', ['link' => $duplicateLink]),
+                'label' => $duplicateLink->shortUrl(),
+            ])->all());
         }
 
         $isBookmarklet = session('bookmarklet.create');
