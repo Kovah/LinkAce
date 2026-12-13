@@ -693,4 +693,14 @@ class LinkControllerTest extends TestCase
         $userSettings = app(UserSettings::class);
         $this->assertSame($userSettings->link_display_mode, Link::DISPLAY_LIST_SIMPLE);
     }
+
+    public function test_simple_display_escapes_domain(): void
+    {
+        Link::factory()->create(['url' => 'https://ex<plaintext>ample.com/']);
+
+        $this->get('links?link-display=2')
+            ->assertOk()
+            ->assertSee('ex&lt;plaintext&gt;ample.com', false)
+            ->assertDontSee('>ex<plaintext>ample.com<', false);
+    }
 }

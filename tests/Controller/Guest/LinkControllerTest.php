@@ -75,4 +75,20 @@ class LinkControllerTest extends TestCase
         $this->get('guest/links?link-display=2')->assertSee('link-simple');
         $this->assertSame(session('link_display_mode'), Link::DISPLAY_LIST_SIMPLE);
     }
+
+    public function test_simple_display_escapes_domain(): void
+    {
+        SystemSettings::fake([
+            'guest_access_enabled' => true,
+            'setup_completed' => true,
+        ]);
+
+        $this->startSession();
+        Link::factory()->create(['url' => 'https://ex<plaintext>ample.com/', 'visibility' => 1]);
+
+        $this->get('guest/links?link-display=2')
+            ->assertOk()
+            ->assertSee('ex&lt;plaintext&gt;ample.com', false)
+            ->assertDontSee('>ex<plaintext>ample.com<', false);
+    }
 }
