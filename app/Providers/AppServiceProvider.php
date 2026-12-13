@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Session\Middleware\AuthenticateSession;
@@ -26,6 +27,7 @@ class AppServiceProvider extends ServiceProvider
         // Laravel no longer falls back to the login route for unauthenticated web requests
         Authenticate::redirectUsing(fn () => route('login'));
         AuthenticateSession::redirectUsing(fn () => route('login'));
+        AuthenticationException::redirectUsing(fn () => route('login'));
     }
 
     /**

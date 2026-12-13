@@ -2,6 +2,7 @@
 
 namespace Tests\Controller\App;
 
+use App\Actions\Fortify\UpdateUserPassword;
 use App\Enums\ApiToken;
 use App\Enums\ModelAttribute;
 use App\Models\Link;
@@ -227,5 +228,23 @@ class FeedControllerTest extends TestCase
         $token = User::getSystemUser()->createToken('test', $abilities)->plainTextToken;
 
         return $this->get($uri, ['Authorization' => 'Bearer ' . $token]);
+    }
+
+    public function test_feed_rejects_session_after_password_change(): void
+    {
+        $privateLink = Link::factory()->for($this->user)->create(['visibility' => ModelAttribute::VISIBILITY_PRIVATE]);
+
+        $this->actingAs($this->user)->get('links/feed')->assertOk()->assertSee($privateLink->url);
+
+        // The password is changed from another session
+        (new UpdateUserPassword())->update($this->user, [
+            'current_password' => 'secretpassword',
+            'password' => 'newuserpassword',
+            'password_confirmation' => 'newuserpassword',
+        ]);
+
+        $this->get('links/feed')->assertRedirect('login')->assertDontSee($privateLink->url);
+        // Sanctum's request guard keeps its user between requests in tests, so the session guard is checked
+        $this->assertGuest('web');
     }
 }
