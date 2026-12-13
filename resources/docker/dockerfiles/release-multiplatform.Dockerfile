@@ -24,16 +24,11 @@ COPY ["./artisan", "./composer.json", "./composer.lock", "/app/"]
 # Install dependencies using Composer
 RUN composer install -n --prefer-dist --no-dev
 
-RUN mv vendor/spatie/laravel-backup/resources/lang/de vendor/spatie/laravel-backup/resources/lang/de_DE; \
-  mv vendor/spatie/laravel-backup/resources/lang/en vendor/spatie/laravel-backup/resources/lang/en_US; \
-  mv vendor/spatie/laravel-backup/resources/lang/es vendor/spatie/laravel-backup/resources/lang/es_ES; \
-  mv vendor/spatie/laravel-backup/resources/lang/fr vendor/spatie/laravel-backup/resources/lang/fr_FR; \
-  mv vendor/spatie/laravel-backup/resources/lang/it vendor/spatie/laravel-backup/resources/lang/it_IT; \
-  mv vendor/spatie/laravel-backup/resources/lang/no vendor/spatie/laravel-backup/resources/lang/no_NO; \
-  mv vendor/spatie/laravel-backup/resources/lang/pl vendor/spatie/laravel-backup/resources/lang/pl_PL; \
-  mv vendor/spatie/laravel-backup/resources/lang/ro vendor/spatie/laravel-backup/resources/lang/zh_CN; \
-  mv vendor/spatie/laravel-backup/resources/lang/ru vendor/spatie/laravel-backup/resources/lang/ro_RO; \
-  mv vendor/spatie/laravel-backup/resources/lang/zh-CN vendor/spatie/laravel-backup/resources/lang/ru_RU
+# Rename the backup translations to the locale names LinkAce uses. zh_CN already has the right name.
+RUN cd vendor/spatie/laravel-backup/resources/lang \
+  && mv cs cs_CZ && mv de de_DE && mv en en_US && mv es es_ES && mv fr fr_FR \
+  && mv it it_IT && mv ja ja_JP && mv nl nl_NL && mv no no_NO && mv pl pl_PL \
+  && mv pt pt_PT && mv ro ro_RO && mv ru ru_RU && mv uk uk_UA
 
 # ================================
 # Compile all assets

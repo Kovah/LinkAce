@@ -80,8 +80,10 @@ jobs:
       - name: Validate composer.json and composer.lock
         run: composer validate
 
+      # PHP 8.6 reports the bundled zip extension with the PHP version (8.6.0). spatie/laravel-backup 10.3.3,
+      # the last version that supports PHP 8.3, only accepts ext-zip ^1.14.0.
       - name: Install dependencies
-        run: composer install --prefer-dist --no-progress --no-suggest
+        run: composer install --prefer-dist --no-progress --no-suggest ${{ matrix.php-versions == '8.6' && '--ignore-platform-req=ext-zip' || '' }}
 
       - name: Run PHP CS
         run: composer run lint

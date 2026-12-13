@@ -1,0 +1,33 @@
+---
+name: Test the release Docker image build
+
+# Builds the release image like build-docker.yml does, but never pushes it.
+# Catches broken release builds before a version tag is created.
+on:
+  push:
+    branches:
+      - 2.x
+  workflow_dispatch:
+
+jobs:
+  test_release_image_build:
+    name: Build release image without pushing
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build release image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./resources/docker/dockerfiles/release-multiplatform.Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: false

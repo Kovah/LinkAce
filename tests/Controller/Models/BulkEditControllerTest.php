@@ -95,6 +95,7 @@ class BulkEditControllerTest extends TestCase
 
     public function test_links_edit_without_taxonomy(): void
     {
+        $this->withoutDeprecationHandling();
         $links = $this->prepareLinkTestData();
 
         $this->post('bulk-edit/update-links', [
