@@ -119,7 +119,8 @@ class LinkController extends Controller
         return view('models.links.show', [
             'pageTitle' => trans('link.link') . ': ' . $link->shortTitle(),
             'link' => $link,
-            'history' => $link->audits()->latest()->get(),
+            // Old values may stem from a time when the link was private, so only the owner can see them
+            'history' => $link->user_id === auth()->id() ? $link->audits()->latest()->get() : null,
         ]);
     }
 
