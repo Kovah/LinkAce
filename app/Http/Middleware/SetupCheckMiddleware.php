@@ -2,11 +2,14 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\Role;
+use App\Models\User;
 use Closure;
 use Illuminate\Encryption\Encrypter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class SetupCheckMiddleware
 {
@@ -37,6 +40,12 @@ class SetupCheckMiddleware
 
         $setupCompleted = setupCompleted();
 
+        // The completion page is the only remaining step once there is an admin. Leaving the other
+        // steps open would allow anyone to add another admin or to overwrite the database.
+        if (!$setupCompleted && !$request->is('setup/complete') && $this->adminExists()) {
+            return redirect()->route('setup.complete');
+        }
+
         if ($request->is('setup/*')) {
             if ($setupCompleted) {
                 // Do not allow access to the setup after it was completed
@@ -53,6 +62,16 @@ class SetupCheckMiddleware
         }
 
         return $next($request);
+    }
+
+    protected function adminExists(): bool
+    {
+        // The tables are missing until the database was set up
+        if (!Schema::hasTable('users') || !Schema::hasTable('model_has_roles')) {
+            return false;
+        }
+
+        return User::whereRelation('roles', 'name', Role::ADMIN)->exists();
     }
 
     protected function generateRandomAppKey(): string
