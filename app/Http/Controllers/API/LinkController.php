@@ -46,25 +46,16 @@ class LinkController extends Controller
 
     public function show(Request $request, ApiLink $link): JsonResponse
     {
-        $link->load([
-            'lists' => function ($query) use ($request) {
-                $query->visibleForUser(privateSystemAccess: $request->user()->tokenCan(ApiToken::ABILITY_SYSTEM_ACCESS_PRIVATE));
-            },
-            'tags' => function ($query) use ($request) {
-                $query->visibleForUser(privateSystemAccess: $request->user()->tokenCan(ApiToken::ABILITY_SYSTEM_ACCESS_PRIVATE));
-            },
-        ]);
-
-        return response()->json($link);
+        return response()->json($link->loadVisibleTaxonomies($request->user()));
     }
 
     public function update(LinkUpdateRequest $request, ApiLink $link): JsonResponse
     {
         $this->authorize('update', $link);
 
-        $updatedLink = LinkRepository::update($link, $request->validated());
+        LinkRepository::update($link, $request->validated());
 
-        return response()->json($updatedLink);
+        return response()->json($link->loadVisibleTaxonomies($request->user()));
     }
 
     public function destroy(ApiLink $link): JsonResponse
