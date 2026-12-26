@@ -201,6 +201,122 @@ class ImportControllerTest extends TestCase
         $response->assertDontSee('https://astralapp.com');
     }
 
+    /**
+     * Regression test for GHSA-pjmw-g3jh-7fqf: the jobs of all users were loaded and unserialized,
+     * and every unserialized job loads its import tag from the database.
+     */
+    public function test_queue_page_does_not_process_jobs_of_other_users(): void
+    {
+        $otherUser = User::factory()->create();
+
+        // The first request runs additional queries to load the settings
+        $this->get('import/queue')->assertOk();
+
+        $this->queueImportJobs($otherUser, 1);
+        $queriesWithOneJob = $this->countQueriesOfQueuePage();
+
+        $this->queueImportJobs($otherUser, 30);
+        $queriesWithManyJobs = $this->countQueriesOfQueuePage();
+
+        $this->assertSame($queriesWithOneJob, $queriesWithManyJobs);
+    }
+
+    public function test_queue_page_does_not_show_jobs_that_imitate_the_owner(): void
+    {
+        $otherUser = User::factory()->create();
+
+        dispatch(new ImportLinkJob($otherUser->id, [
+            'url' => 'https://example.com/imitated',
+            'name' => 's:6:"userId";i:' . $this->user->id . ';',
+            'description' => null,
+            'tags' => [],
+        ], Tag::factory()->for($otherUser)->create(), false));
+
+        $this->get('import/queue')->assertOk()->assertDontSee('https://example.com/imitated');
+    }
+
+    public function test_queue_page_shows_own_failed_jobs_only(): void
+    {
+        $this->queueImportJobs($this->user, 1);
+        $this->queueImportJobs(User::factory()->create(), 1);
+
+        foreach (DB::table('jobs')->get() as $job) {
+            DB::table('failed_jobs')->insert([
+                'uuid' => json_decode($job->payload)->uuid,
+                'connection' => 'database',
+                'queue' => 'import',
+                'payload' => $job->payload,
+                'exception' => 'Failed import of user ' . json_decode($job->payload)->uuid,
+            ]);
+        }
+        DB::table('jobs')->delete();
+
+        [$ownJob, $otherJob] = DB::table('failed_jobs')->orderBy('id')->pluck('uuid')->all();
+
+        $this->get('import/queue')
+            ->assertOk()
+            ->assertSee('https://example.com/' . $this->user->id . '/1')
+            ->assertSee('Failed import of user ' . $ownJob)
+            ->assertDontSee('Failed import of user ' . $otherJob);
+    }
+
+    public function test_queue_page_works_if_import_tag_of_other_user_was_deleted(): void
+    {
+        $tag = $this->queueImportJobs(User::factory()->create(), 1);
+        $this->queueImportJobs($this->user, 1);
+        $tag->forceDelete();
+
+        $this->get('import/queue')
+            ->assertOk()
+            ->assertSee('https://example.com/' . $this->user->id . '/1');
+    }
+
+    public function test_queue_page_works_if_own_import_tag_was_deleted(): void
+    {
+        $this->queueImportJobs($this->user, 1)->forceDelete();
+
+        $this->get('import/queue')
+            ->assertOk()
+            ->assertSee('https://example.com/' . $this->user->id . '/1');
+    }
+
+    public function test_queue_page_is_paginated(): void
+    {
+        $this->queueImportJobs(User::factory()->create(), 5);
+        $this->queueImportJobs($this->user, 51);
+
+        $url = 'https://example.com/' . $this->user->id;
+
+        $this->get('import/queue')->assertOk()->assertSee($url . '/50')->assertDontSee($url . '/51');
+        $this->get('import/queue?page=2')->assertOk()->assertSee($url . '/51')->assertDontSee($url . '/50');
+    }
+
+    private function queueImportJobs(User $user, int $count): Tag
+    {
+        $tag = Tag::factory()->for($user)->create();
+
+        for ($i = 1; $i <= $count; $i++) {
+            dispatch(new ImportLinkJob($user->id, [
+                'url' => 'https://example.com/' . $user->id . '/' . $i,
+                'name' => 'Example',
+                'description' => null,
+                'tags' => [],
+            ], $tag, false));
+        }
+
+        return $tag;
+    }
+
+    private function countQueriesOfQueuePage(): int
+    {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->get('import/queue')->assertOk();
+        DB::disableQueryLog();
+
+        return count(DB::getQueryLog());
+    }
+
     public function test_link_import_job(): void
     {
         UserSettings::fake([
