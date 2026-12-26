@@ -139,6 +139,47 @@ class PrivateTaxonomyLeakTest extends TestCase
             ->assertSee($ownList->name);
     }
 
+    // GHSA-hjpx-37w2-qxg4
+    public function test_link_edit_form_does_not_show_taxonomy_that_became_private(): void
+    {
+        $list = LinkList::factory()->for($this->owner)->create([
+            'name' => 'internal-list',
+            'visibility' => ModelAttribute::VISIBILITY_INTERNAL,
+        ]);
+        $tag = Tag::factory()->for($this->owner)->create([
+            'name' => 'internal-tag',
+            'visibility' => ModelAttribute::VISIBILITY_INTERNAL,
+        ]);
+
+        $ownLink = Link::factory()->for($this->viewer)->create(['url' => 'https://own-link.com']);
+        $ownLink->lists()->attach($list->id);
+        $ownLink->tags()->attach($tag->id);
+
+        $this->get('links/' . $ownLink->id . '/edit')
+            ->assertOk()
+            ->assertSee('internal-list')
+            ->assertSee('internal-tag');
+
+        $list->update([
+            'name' => 'secret-list',
+            'description' => 'secret-description',
+            'visibility' => ModelAttribute::VISIBILITY_PRIVATE,
+        ]);
+        $tag->update([
+            'name' => 'secret-tag',
+            'visibility' => ModelAttribute::VISIBILITY_PRIVATE,
+        ]);
+
+        $content = $this->get('links/' . $ownLink->id . '/edit')->assertOk()->getContent();
+
+        // Checked together, so that a failure names every value that is still disclosed
+        $disclosed = array_filter(
+            ['secret-list', 'secret-description', 'secret-tag'],
+            fn (string $value) => str_contains($content, $value)
+        );
+        $this->assertSame([], array_values($disclosed));
+    }
+
     /**
      * Submitting the link form without a URL fails validation, which redirects
      * back to the form with the submitted tag/list IDs flashed as old input.

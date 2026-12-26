@@ -15,7 +15,10 @@ trait ProvidesTaxonomyOutput
             return json_encode($old);
         }
 
-        return json_encode($this->prepareExistingTaxonomy($this->$taxonomy));
+        // Items of other users may have become private after they were added to the link
+        $existing = $this->$taxonomy()->visibleForUser()->get();
+
+        return json_encode($this->prepareExistingTaxonomy($existing));
     }
 
     public static function oldTaxonomyOutputWithoutLink(string $taxonomy, mixed $default = []): bool|string
