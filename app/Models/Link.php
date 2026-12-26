@@ -197,6 +197,19 @@ class Link extends Model implements Auditable
         return $urlDetails['host'] ?? $this->shortUrl();
     }
 
+    /**
+     * The thumbnail URL is supplied by the bookmarked website. Browsers decode HTML entities before
+     * they parse CSS, so escaping it in the view does not stop it from ending a CSS url() early.
+     */
+    public function thumbnailForCss(): string
+    {
+        return preg_replace_callback(
+            '/[\x00-\x20\x7f"\'()\\\\<>]/',
+            fn (array $match) => rawurlencode($match[0]),
+            (string)$this->thumbnail
+        );
+    }
+
     public function getIcon(string $additionalClasses = ''): string
     {
         if ($this->icon === null) {

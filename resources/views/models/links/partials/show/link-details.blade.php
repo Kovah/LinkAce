@@ -7,7 +7,7 @@
                     @if($link->thumbnail)
                         <a href="{{ $link->url }}" {!! linkTarget() !!}
                         class="rounded d-block mt-lg-1 me-lg-2 align-self-center link-thumbnail link-thumbnail-detail"
-                            style="background-image: url('{{ $link->thumbnail }}') ;">
+                            style="background-image: url('{{ $link->thumbnailForCss() }}') ;">
                         </a>
                     @endif
                     <div class="d-sm-inline-block mt-1 mb-2 mb-sm-0">

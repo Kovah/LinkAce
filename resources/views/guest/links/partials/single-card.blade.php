@@ -6,7 +6,7 @@
         <div class="link-thumbnail-list-holder-detailed">
             <a href="{{ $link->url }}" {!! linkTarget() !!} class="link-url link-thumbnail-list-detailed"
                 @if($link->thumbnail)
-                    style="background-image: url('{{ $link->thumbnail }}');"
+                    style="background-image: url('{{ $link->thumbnailForCss() }}');"
                 @endif>
                 @if(!$link->thumbnail)
                     <span class="link-thumbnail-placeholder link-thumbnail-placeholder-detailed">
