@@ -23,6 +23,8 @@ class BulkEditController extends Controller
         $models = $request->input('models');
 
         $results = LinkRepository::bulkUpdate($models, $request->input(), ApiLink::class);
+        // Links that could not be updated are null
+        $results->each(fn (?ApiLink $link) => $link?->loadVisibleTaxonomies($request->user()));
 
         return response()->json($results);
     }

@@ -99,7 +99,8 @@ class TagController extends Controller
         return view('models.tags.show', [
             'pageTitle' => trans('tag.tag') . ': ' . $tag->name,
             'tag' => $tag,
-            'history' => $tag->audits()->latest()->get(),
+            // Old values may stem from a time when the tag was private, so only the owner can see them
+            'history' => $tag->user_id === auth()->id() ? $tag->audits()->latest()->get() : null,
             'links' => $links,
             'route' => $request->getBaseUrl(),
             'orderBy' => $this->orderBy,

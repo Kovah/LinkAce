@@ -10,6 +10,7 @@ use App\Models\Tag;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Testing\TestResponse;
 use Tests\Controller\Traits\PreparesTestData;
 
 class LinkApiTest extends ApiTestCase
@@ -429,6 +430,97 @@ class LinkApiTest extends ApiTestCase
             ]);
     }
 
+    // GHSA-vc4c-982v-x32f
+    public function test_show_request_by_system_without_relation_abilities(): void
+    {
+        $this->createSystemToken([ApiToken::ABILITY_LINKS_READ]);
+        $this->setupLinkWithRelations();
+
+        $response = $this->getJsonAuthorized('api/v2/links/1', useSystemToken: true)
+            ->assertOk()
+            ->assertJson(['url' => 'https://example-link.com']);
+
+        $this->assertDisclosedNames([], $response);
+    }
+
+    public function test_show_request_by_system_with_private_access_without_relation_abilities(): void
+    {
+        $this->createSystemToken([ApiToken::ABILITY_LINKS_READ, ApiToken::ABILITY_SYSTEM_ACCESS_PRIVATE]);
+        $this->setupLinkWithRelations();
+
+        $response = $this->getJsonAuthorized('api/v2/links/1', useSystemToken: true)
+            ->assertOk()
+            ->assertJson(['url' => 'https://example-link.com']);
+
+        $this->assertDisclosedNames([], $response);
+    }
+
+    public function test_show_request_by_system_with_lists_ability_only(): void
+    {
+        $this->createSystemToken([ApiToken::ABILITY_LINKS_READ, ApiToken::ABILITY_LISTS_READ]);
+        $this->setupLinkWithRelations();
+
+        $response = $this->getJsonAuthorized('api/v2/links/1', useSystemToken: true)->assertOk();
+
+        $this->assertDisclosedNames(['publicList'], $response);
+    }
+
+    public function test_show_request_by_system_with_tags_ability_only(): void
+    {
+        $this->createSystemToken([ApiToken::ABILITY_LINKS_READ, ApiToken::ABILITY_TAGS_READ]);
+        $this->setupLinkWithRelations();
+
+        $response = $this->getJsonAuthorized('api/v2/links/1', useSystemToken: true)->assertOk();
+
+        $this->assertDisclosedNames(['publicTag'], $response);
+    }
+
+    public function test_update_request_by_system_without_relation_abilities(): void
+    {
+        $this->createSystemToken([ApiToken::ABILITY_LINKS_READ, ApiToken::ABILITY_LINKS_UPDATE]);
+        $this->setupLinkWithRelations();
+
+        $response = $this->patchJsonAuthorized('api/v2/links/1', [
+            'url' => 'https://example-link.com',
+            'title' => 'Custom Title',
+            'lists' => [1],
+            'tags' => [1],
+        ], useSystemToken: true)->assertOk()->assertJson(['title' => 'Custom Title']);
+
+        $this->assertDisclosedNames([], $response);
+        $this->assertDatabaseHas('link_lists', ['link_id' => 1, 'list_id' => 1]);
+        $this->assertDatabaseHas('link_tags', ['link_id' => 1, 'tag_id' => 1]);
+    }
+
+    public function test_bulk_update_request_by_system_without_relation_abilities(): void
+    {
+        $this->createSystemToken([ApiToken::ABILITY_LINKS_READ, ApiToken::ABILITY_LINKS_UPDATE]);
+        $this->setupLinkWithRelations();
+
+        $response = $this->patchJsonAuthorized('api/v2/bulk/links', [
+            'models' => [1],
+            'lists' => [1],
+            'lists_mode' => 'replace',
+            'tags' => [1],
+            'tags_mode' => 'replace',
+        ], useSystemToken: true)->assertOk()->assertJson([['url' => 'https://example-link.com']]);
+
+        $this->assertDisclosedNames([], $response);
+    }
+
+    public function test_update_request_by_user_still_returns_relations(): void
+    {
+        $this->setupLinkWithRelations();
+
+        $response = $this->patchJsonAuthorized('api/v2/links/1', [
+            'url' => 'https://example-link.com',
+            'lists' => [1],
+            'tags' => [1],
+        ])->assertOk();
+
+        $this->assertDisclosedNames(['publicList', 'publicTag'], $response);
+    }
+
     public function test_show_request_not_found(): void
     {
         $this->getJsonAuthorized('api/v2/links/1')->assertNotFound();
@@ -555,6 +647,17 @@ class LinkApiTest extends ApiTestCase
     public function test_delete_request_not_found(): void
     {
         $this->deleteJsonAuthorized('api/v2/links/1')->assertNotFound();
+    }
+
+    /**
+     * Asserts that exactly the given names from setupLinkWithRelations() are part of the response.
+     */
+    protected function assertDisclosedNames(array $expected, TestResponse $response): void
+    {
+        $names = ['publicList', 'privateList', 'publicTag', 'privateTag'];
+        $disclosed = array_filter($names, fn (string $name) => str_contains($response->getContent(), $name));
+
+        $this->assertSame($expected, array_values($disclosed));
     }
 
     protected function setupLinkWithRelations()

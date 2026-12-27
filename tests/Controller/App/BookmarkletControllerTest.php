@@ -5,6 +5,7 @@ namespace Tests\Controller\App;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Enums\ModelAttribute;
 use App\Models\Link;
+use App\Models\LinkList;
 use App\Models\Tag;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -122,5 +123,34 @@ class BookmarkletControllerTest extends TestCase
 
         $this->get('bookmarklet/add?u=https://example.com')->assertDontSee($privateTag->name);
         $this->assertGuest();
+    }
+
+    // GHSA-mrf7-6gj3-3q97
+    public function test_bookmarklet_rejects_blocked_user_with_existing_session(): void
+    {
+        $user = User::factory()->create();
+        $otherUser = User::factory()->create();
+
+        $this->actingAs($user)->get('bookmarklet/add?u=https://example.com')->assertOk();
+
+        // The user is blocked from another session, and internal items are added afterwards
+        $user->blocked_at = now();
+        $user->save();
+
+        LinkList::factory()->for($otherUser)->create([
+            'name' => 'my-internal-list',
+            'visibility' => ModelAttribute::VISIBILITY_INTERNAL,
+        ]);
+        Tag::factory()->for($otherUser)->create([
+            'name' => 'my-internal-tag',
+            'visibility' => ModelAttribute::VISIBILITY_INTERNAL,
+        ]);
+
+        $this->get('dashboard')->assertForbidden();
+
+        $this->get('bookmarklet/add?u=https://example.com')
+            ->assertForbidden()
+            ->assertDontSee('my-internal-list')
+            ->assertDontSee('my-internal-tag');
     }
 }

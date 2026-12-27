@@ -20,12 +20,9 @@
                         </thead>
                         <tbody>
                         @foreach($jobs as $job)
-                            @php
-                                $data = unserialize(json_decode($job->payload)->data->command);
-                            @endphp
                             <tr>
                                 <td class="text-condensed">{{ $job->id }}</td>
-                                <td class="text-condensed">{{ $data->link['url'] }}</td>
+                                <td class="text-condensed">{{ $job->data['link']['url'] }}</td>
                                 <td class="text-condensed">{{ formatDateTime(\Illuminate\Support\Carbon::createFromTimestamp($job->available_at)) }}</td>
                             </tr>
                         @endforeach
@@ -62,12 +59,9 @@
                         </thead>
                         <tbody>
                         @foreach($failed_jobs as $job)
-                            @php
-                                $data = unserialize(json_decode($job->payload)->data->command);
-                            @endphp
                             <tr>
                                 <td class="text-condensed">{{ $job->id }}</td>
-                                <td class="text-condensed">{{ $data->link['url'] }}</td>
+                                <td class="text-condensed">{{ $job->data['link']['url'] }}</td>
                                 <td class="text-condensed">{{ explode("\n", $job->exception)[0] ?? '' }}</td>
                             </tr>
                         @endforeach

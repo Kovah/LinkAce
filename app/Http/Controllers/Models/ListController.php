@@ -98,7 +98,8 @@ class ListController extends Controller
         return view('models.lists.show', [
             'pageTitle' => trans('list.list') . ': ' . $list->name,
             'list' => $list,
-            'history' => $list->audits()->latest()->get(),
+            // Old values may stem from a time when the list was private, so only the owner can see them
+            'history' => $list->user_id === auth()->id() ? $list->audits()->latest()->get() : null,
             'links' => $links,
             'route' => $request->getBaseUrl(),
             'orderBy' => $this->orderBy,

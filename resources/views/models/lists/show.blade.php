@@ -4,6 +4,6 @@
 
     @include('models.lists.partials.show.details')
     @include('models.lists.partials.show.links')
-    @include('models.lists.partials.show.history')
+    @includeWhen($history !== null, 'models.lists.partials.show.history')
 
 @endsection

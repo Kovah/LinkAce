@@ -10,7 +10,6 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\DB;
 
 class ImportController extends Controller
@@ -37,19 +36,30 @@ class ImportController extends Controller
      */
     private function userImportJobs(string $table, int $userId): LengthAwarePaginator
     {
-        $jobs = DB::table($table)->where('queue', 'import')->get()
-            ->filter(fn ($job) => unserialize(json_decode($job->payload)->data->command)->userId === $userId)
+        // The payload contains `userId\";i:1;`. The wildcards match the escaped quote, as databases
+        // do not agree on how to escape a backslash.
+        $jobs = DB::table($table)
+            ->where('queue', 'import')
+            ->whereLike('payload', '%userId__;i:' . $userId . ';%')
+            ->orderBy('id')
+            ->paginate(50);
+
+        // Imported titles and descriptions could contain the same text, so the actual owner must be checked too
+        $ownJobs = $jobs->getCollection()
+            ->each(fn ($job) => $job->data = $this->readJobData($job->payload))
+            ->filter(fn ($job) => $job->data['userId'] === $userId)
             ->values();
 
-        $page = Paginator::resolveCurrentPage();
+        return $jobs->setCollection($ownJobs);
+    }
 
-        return new LengthAwarePaginator(
-            $jobs->forPage($page, 50),
-            $jobs->count(),
-            50,
-            $page,
-            ['path' => Paginator::resolveCurrentPath()]
-        );
+    /**
+     * Read the properties of a queued job without creating any objects. Otherwise, each job would load
+     * its import tag from the database, and fail if the tag was deleted.
+     */
+    private function readJobData(string $payload): array
+    {
+        return (array)unserialize(json_decode($payload)->data->command, ['allowed_classes' => false]);
     }
 
     /**

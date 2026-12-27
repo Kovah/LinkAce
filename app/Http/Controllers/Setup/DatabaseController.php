@@ -100,25 +100,36 @@ class DatabaseController extends Controller
     {
         $envContent = File::get(base_path('.env'));
 
-        $envContent = preg_replace([
-            '/DB_CONNECTION=(.*)\S/',
-            '/DB_HOST=(.*)\S/',
-            '/DB_PORT=(.*)\S/',
-            '/DB_DATABASE=(.*)\S/',
-            '/DB_USERNAME=(.*)\S/',
-            '/DB_PASSWORD=(.*)\S/',
-        ], [
-            'DB_CONNECTION=' . $this->connection,
-            'DB_HOST=' . ($this->dbConfig['host'] ?? ''),
-            'DB_PORT=' . ($this->dbConfig['port'] ?? ''),
-            'DB_DATABASE=' . ($this->dbConfig['database'] ?? ''),
-            'DB_USERNAME=' . ($this->dbConfig['username'] ?? ''),
-            'DB_PASSWORD="' . ($this->dbConfig['password'] ?? '') . '"',
-        ], $envContent);
+        $variables = [
+            'DB_CONNECTION' => $this->connection,
+            'DB_HOST' => $this->dbConfig['host'] ?? '',
+            'DB_PORT' => $this->dbConfig['port'] ?? '',
+            'DB_DATABASE' => $this->dbConfig['database'] ?? '',
+            'DB_USERNAME' => $this->dbConfig['username'] ?? '',
+            'DB_PASSWORD' => $this->dbConfig['password'] ?? '',
+        ];
+
+        foreach ($variables as $name => $value) {
+            // The callback prevents that $1 or \1 in a value is replaced with parts of the old line
+            $envContent = preg_replace_callback(
+                '/^' . $name . '=[^\r\n]*/m',
+                fn() => $name . '=' . $this->quoteEnvValue((string)$value),
+                $envContent
+            );
+        }
 
         if ($envContent !== null) {
             File::put(base_path('.env'), $envContent);
         }
+    }
+
+    /**
+     * Without escaping, a value like ${APP_KEY} would be replaced with the
+     * content of that variable, and quotes or backslashes break the .env file.
+     */
+    protected function quoteEnvValue(string $value): string
+    {
+        return '"' . addcslashes($value, '\\"$') . '"';
     }
 
     /**

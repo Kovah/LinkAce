@@ -34,6 +34,11 @@ class BookmarkletController extends Controller
             return redirect()->route('bookmarklet-login');
         }
 
+        // The routes do not use the auth middleware, which would reject blocked users
+        if (auth()->user()->isBlocked()) {
+            abort(403, trans('user.block_warning'));
+        }
+
         session(['bookmarklet.create' => true]);
 
         $existingLink = Link::withTrashed()->byUser()->whereUrl($newUrl)->first()
