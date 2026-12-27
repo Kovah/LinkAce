@@ -32,8 +32,10 @@ RUN cd vendor/spatie/laravel-backup/resources/lang \
 
 # ================================
 # Compile all assets
+# The assets are the same for all platforms, so build them once on the native platform of the build machine.
+# Running Node for a foreign platform in QEMU crashes randomly with "Illegal instruction".
 # Keep the Node version in sync with .nvmrc
-FROM docker.io/library/node:26 AS npm_builder
+FROM --platform=$BUILDPLATFORM docker.io/library/node:26 AS npm_builder
 WORKDIR /srv
 
 COPY ./resources/assets ./resources/assets
