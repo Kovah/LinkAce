@@ -1,5 +1,8 @@
 # :construction: Contribution
 
+> [!WARNING]
+> **LinkAce is currently in a maintenance-only mode. New features or enhancements of existing features will not be accepted.**
+
 If you want to contribute to the project please open an [issue](https://github.com/Kovah/LinkAce/issues) first and
 describe what you want to do or what your idea is. Maybe there already is an existing issue for your or a very similar
 topic.
