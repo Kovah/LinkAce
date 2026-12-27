@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\API;
 
+use App\Enums\ApiToken;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Traits\SearchesLinks;
 use App\Http\Requests\SearchRequest;
 use App\Models\Api\ApiLink;
 use App\Models\Api\ApiLinkList;
 use App\Models\Api\ApiTag;
+use App\Models\Link;
 use App\Search\SearchBackendManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -35,6 +37,11 @@ class SearchController extends Controller
         $this->authorize('viewAny', ApiLink::class);
 
         $links = $this->searchLinkResults($request);
+
+        // The search always loads the tags, but system tokens may only see them with the matching ability
+        if ($request->user()->isSystemUser() && !$request->user()->tokenCan(ApiToken::ABILITY_TAGS_READ)) {
+            $links->each(fn (Link $link) => $link->unsetRelation('tags'));
+        }
 
         return response()->json($links);
     }

@@ -393,4 +393,50 @@ class SearchLinksTest extends ApiTestCase
             ->assertOk()
             ->assertJsonMissing(['url' => 'https://grouped.example']);
     }
+
+    // GHSA-vc4c-982v-x32f
+    public function test_search_from_system_without_tags_read_does_not_return_tags(): void
+    {
+        $this->createTaggedLink();
+        $this->createSystemToken([ApiToken::ABILITY_LINKS_READ, ApiToken::ABILITY_SYSTEM_ACCESS_PRIVATE]);
+
+        $this->getJsonAuthorized('api/v2/search/links?query=tagged', useSystemToken: true)
+            ->assertOk()
+            ->assertJsonPath('data.0.url', 'https://tagged.example')
+            ->assertJsonMissingPath('data.0.tags');
+    }
+
+    public function test_search_from_system_with_tags_read_returns_tags(): void
+    {
+        $this->createTaggedLink();
+        $this->createSystemToken([ApiToken::ABILITY_LINKS_READ, ApiToken::ABILITY_TAGS_READ]);
+
+        $this->getJsonAuthorized('api/v2/search/links?query=tagged', useSystemToken: true)
+            ->assertOk()
+            ->assertJsonPath('data.0.tags.0.name', 'publicTag');
+    }
+
+    public function test_search_from_user_returns_tags(): void
+    {
+        $this->createTaggedLink();
+
+        $this->getJsonAuthorized('api/v2/search/links?query=tagged')
+            ->assertOk()
+            ->assertJsonPath('data.0.tags.0.name', 'publicTag');
+    }
+
+    protected function createTaggedLink(): void
+    {
+        $tag = Tag::factory()->create([
+            'user_id' => $this->user->id,
+            'name' => 'publicTag',
+            'visibility' => ModelAttribute::VISIBILITY_PUBLIC,
+        ]);
+
+        Link::factory()->create([
+            'user_id' => $this->user->id,
+            'url' => 'https://tagged.example',
+            'visibility' => ModelAttribute::VISIBILITY_PUBLIC,
+        ])->tags()->attach($tag->id);
+    }
 }
