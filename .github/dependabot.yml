@@ -33,6 +33,8 @@ updates:
     target-branch: "2.x"
     ignore:
       - dependency-name: "node"
+      # Dependabot uses the full image name. PHP stays on the lowest supported version.
+      - dependency-name: "library/php"
     schedule:
       interval: "weekly"
     groups:
