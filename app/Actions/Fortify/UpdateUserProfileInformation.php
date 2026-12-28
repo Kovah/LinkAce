@@ -22,7 +22,12 @@ class UpdateUserProfileInformation implements UpdatesUserProfileInformation
                 'email',
                 'max:255',
                 Rule::unique('users')->ignore($user->id),
+                // Accounts are linked to SSO logins by their email address, so users
+                // must not be able to claim the address of another person.
+                Rule::when(config('auth.sso.enabled') === true, [Rule::in([$user->email])]),
             ],
+        ], [
+            'email.in' => trans('settings.email_locked_by_sso'),
         ])->validateWithBag('updateProfileInformation');
 
         // If the user must verify its email, handle the update accordingly

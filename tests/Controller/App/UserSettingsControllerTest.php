@@ -53,6 +53,41 @@ class UserSettingsControllerTest extends TestCase
         $this->assertEquals('test@linkace.org', $updatedUser->email);
     }
 
+    public function test_email_cannot_be_changed_while_sso_is_enabled(): void
+    {
+        config()->set('auth.sso.enabled', true);
+        $oldEmail = $this->user->email;
+
+        $input = ['name' => 'NewName', 'email' => 'somebody-else@linkace.org'];
+        $this->post('settings/account', $input)
+            ->assertSessionHasErrorsIn('updateProfileInformation', ['email']);
+        $this->put('user/profile-information', $input)
+            ->assertSessionHasErrorsIn('updateProfileInformation', ['email']);
+
+        $this->assertEquals($oldEmail, $this->user->fresh()->email);
+        $this->get('settings')->assertOk()
+            ->assertSee('Your email address cannot be changed while SSO is enabled.')
+            ->assertSee($oldEmail)
+            ->assertDontSee('somebody-else@linkace.org');
+    }
+
+    public function test_name_can_be_changed_while_sso_is_enabled(): void
+    {
+        config()->set('auth.sso.enabled', true);
+
+        $this->post('settings/account', [
+            'name' => 'NewName',
+            'email' => $this->user->email,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertEquals('NewName', $this->user->fresh()->name);
+    }
+
+    public function test_email_note_is_hidden_while_sso_is_disabled(): void
+    {
+        $this->get('settings')->assertOk()->assertDontSee('Your email address cannot be changed');
+    }
+
     public function test_update_account_settings_rejects_taken_username(): void
     {
         User::factory()->create(['name' => 'TakenName']);

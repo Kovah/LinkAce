@@ -51,6 +51,7 @@ return [
     'darkmode_permanent' => 'Permanent',
 
     'save_settings' => 'Save Settings',
+    'email_locked_by_sso' => 'Your email address cannot be changed while SSO is enabled. Please contact your administrator to change it.',
     'settings_saved' => 'Settings successfully updated!',
 
     'bookmarklet' => 'Bookmarklet',

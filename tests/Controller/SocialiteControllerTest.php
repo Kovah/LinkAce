@@ -2,7 +2,9 @@
 
 namespace Tests\Controller;
 
+use App\Enums\ApiToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Exceptions;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\SocialiteServiceProvider;
 use App\Models\User as LinkAceUser;
@@ -227,6 +229,85 @@ class SocialiteControllerTest extends TestCase
         $this->assertDatabaseMissing('users', ['sso_id' => 'attacker-sub-999']);
     }
 
+    public function test_first_sso_link_removes_the_old_password_and_api_tokens(): void
+    {
+        $user = $this->createUserWithClaimedEmail();
+        $user->createToken('old-token', [ApiToken::ABILITY_USER_ACCESS]);
+
+        $this->linkClaimedAccountViaSso();
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertEquals('victim-sub-123', $user->refresh()->sso_id);
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+        $this->get('dashboard')->assertOk()->assertSee('Your account is now linked to your SSO login.');
+
+        auth()->logout();
+        $this->post('login', ['email' => 'victim@linkace.org', 'password' => 'secretpassword']);
+        $this->assertGuest();
+    }
+
+    public function test_first_sso_link_ends_existing_sessions(): void
+    {
+        $user = $this->createUserWithClaimedEmail();
+
+        $this->post('login', ['email' => 'victim@linkace.org', 'password' => 'secretpassword', 'remember' => 'on']);
+        $this->get('dashboard')->assertOk();
+        $oldSession = session()->all();
+        $oldRememberToken = $user->refresh()->remember_token;
+        $this->flushSession();
+        auth()->forgetGuards();
+
+        $this->linkClaimedAccountViaSso();
+        $this->get('dashboard')->assertOk();
+        $this->assertNotEquals($oldRememberToken, $user->refresh()->remember_token);
+        $this->flushSession();
+        auth()->forgetGuards();
+
+        $this->withSession($oldSession)->get('dashboard')->assertRedirect('login');
+        $this->assertGuest();
+    }
+
+    public function test_first_sso_link_stops_a_pending_two_factor_login(): void
+    {
+        $user = $this->createUserWithClaimedEmail();
+        $user->forceFill([
+            'two_factor_secret' => encrypt('ABCDEFGHIJKLMNOP'),
+            'two_factor_recovery_codes' => encrypt(json_encode(['old-recovery-code'])),
+        ])->save();
+
+        // The password was accepted before the account is linked, only the second factor is missing
+        $this->post('login', ['email' => 'victim@linkace.org', 'password' => 'secretpassword'])
+            ->assertRedirect('two-factor-challenge');
+        $pendingSession = session()->all();
+        $this->flushSession();
+
+        $this->linkClaimedAccountViaSso();
+        $this->flushSession();
+        auth()->forgetGuards();
+
+        // Without a stored second factor, the login attempt ends in an error
+        Exceptions::fake();
+        $this->withSession($pendingSession)->post('two-factor-challenge', ['recovery_code' => 'old-recovery-code']);
+        $this->assertGuest();
+    }
+
+    public function test_later_sso_logins_keep_the_password_and_api_tokens(): void
+    {
+        $user = LinkAceUser::factory()->create([
+            'email' => 'sso-user@linkace.org',
+            'sso_id' => 'sso-user-sub-123',
+            'sso_provider' => 'auth0',
+        ]);
+        $user->createToken('token', [ApiToken::ABILITY_USER_ACCESS]);
+        $password = $user->password;
+
+        $this->mockSsoUser(['id' => 'sso-user-sub-123', 'email' => 'sso-user@linkace.org', 'nickname' => 'SSOUser']);
+        $this->get('auth/sso/auth0/callback')->assertRedirect('dashboard');
+
+        $this->assertEquals($password, $user->refresh()->password);
+        $this->assertDatabaseCount('personal_access_tokens', 1);
+    }
+
     public function test_sso_login_is_rejected_when_the_verified_email_claim_is_missing(): void
     {
         config()->set('auth.sso.require_verified_email', true);
@@ -386,6 +467,28 @@ class SocialiteControllerTest extends TestCase
             'email' => 'sso-user@linkace.org',
             'sso_id' => 'sso-user-sub-123',
         ]);
+    }
+
+    /**
+     * Email addresses can be changed without a confirmation while SSO is disabled,
+     * so the address of an account may belong to another person.
+     */
+    protected function createUserWithClaimedEmail(): LinkAceUser
+    {
+        $user = LinkAceUser::factory()->create(['name' => 'Attacker', 'email' => 'attacker@linkace.org']);
+
+        $this->actingAs($user)->post('settings/account', ['name' => 'Attacker', 'email' => 'victim@linkace.org']);
+        $this->flushSession();
+        auth()->forgetGuards();
+
+        return $user->refresh();
+    }
+
+    protected function linkClaimedAccountViaSso(): void
+    {
+        $this->mockSsoUser(['id' => 'victim-sub-123', 'email' => 'victim@linkace.org', 'nickname' => 'Victim']);
+
+        $this->get('auth/sso/auth0/callback')->assertRedirect('dashboard');
     }
 
     protected function mockSsoUser(array $attributes, array $raw = []): void

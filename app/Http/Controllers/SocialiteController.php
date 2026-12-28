@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Settings\SetDefaultSettingsForUser;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Contracts\User as SocialiteUser;
 use Laravel\Socialite\Facades\Socialite;
@@ -64,6 +65,9 @@ class SocialiteController extends Controller
                 'sso_token_secret' => $authUser->tokenSecret ?? null,
                 'sso_refresh_token' => $authUser->refreshToken ?? null,
             ]);
+
+            $this->revokePreviousAccess($user);
+            flash(trans('auth.sso_account_linked'), 'warning');
         } elseif (config('auth.sso.registration_enabled') === false) {
             // Users should not be able to register new accounts on their own
             abort(403, trans('auth.sso_registration_disabled'));
@@ -84,6 +88,29 @@ class SocialiteController extends Controller
         Auth::login($user);
 
         return redirect()->route('dashboard');
+    }
+
+    /**
+     * Email addresses can be changed without a confirmation while SSO is disabled,
+     * so the account may have been used by somebody who does not own the address.
+     * Once linked, only the person who signed in via SSO must be able to access it.
+     *
+     * @param User $user
+     * @return void
+     */
+    protected function revokePreviousAccess(User $user): void
+    {
+        $user->forceFill([
+            // Existing sessions are bound to the password and end once it changes. This
+            // does not work with an empty password, so a random one has to be set.
+            'password' => Hash::make(Str::random(64)),
+            'remember_token' => Str::random(60),
+            // A login waiting for the second factor does not check the password again
+            'two_factor_secret' => null,
+            'two_factor_recovery_codes' => null,
+        ])->save();
+
+        $user->tokens()->delete();
     }
 
     /**

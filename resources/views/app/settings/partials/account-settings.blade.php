@@ -27,12 +27,16 @@
                 </label>
                 <input type="text" name="email" id="email" required
                     @if(env('APP_DEMO')) disabled @endif
+                    @if(config('auth.sso.enabled') === true) readonly @endif
                     class="form-control{{ $errors->has('email') ? ' is-invalid' : '' }}"
-                    placeholder="@lang('placeholder.email')" value="{{ old('email') ?: $user->email }}">
+                    placeholder="@lang('placeholder.email')" value="{{ config('auth.sso.enabled') === true ? $user->email : (old('email') ?: $user->email) }}">
                 @if ($errors->has('email'))
                     <p class="invalid-feedback" role="alert">
                         {{ $errors->first('email') }}
                     </p>
+                @endif
+                @if(config('auth.sso.enabled') === true)
+                    <p class="form-text text-pale small">@lang('settings.email_locked_by_sso')</p>
                 @endif
             </div>
 
