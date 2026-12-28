@@ -5,7 +5,6 @@ _ide_*
 /.tmp
 /database/*.sqlite
 /storage/app/backups/*
-/storage/debugbar/*
 /storage/framework/cache/*
 /storage/framework/sessions/*
 /storage/framework/testing/*
