@@ -51,6 +51,29 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Login via Authentication Proxy
+    |--------------------------------------------------------------------------
+    |
+    | Log in existing users with a header that is set by an authentication proxy,
+    | e.g. Authelia, authentik or oauth2-proxy. LinkAce must only be reachable
+    | through this proxy, and the proxy must always overwrite the header.
+    | Otherwise, visitors could send it on their own and log in as any user.
+    | The proxy should also remove variants with underscores, like Remote_User,
+    | as PHP can not distinguish them from the real header.
+    |
+    */
+
+    'proxy' => [
+        'enabled' => env('PROXY_AUTH_ENABLED', false),
+        'header' => env('PROXY_AUTH_HEADER', 'Remote-User'),
+        // The user field that must match the header, either name or email
+        'user_field' => env('PROXY_AUTH_USER_FIELD', 'name'),
+        // Comma-separated IPs or subnets of the proxy. No login is possible if this is empty.
+        'allowed_ips' => env('PROXY_AUTH_ALLOWED_IPS', ''),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Authentication Guards
     |--------------------------------------------------------------------------
     |
