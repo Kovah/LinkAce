@@ -6,6 +6,7 @@ use Illuminate\Auth\AuthenticationException;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Session\Middleware\AuthenticateSession;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Scout\Scout;
@@ -28,6 +29,10 @@ class AppServiceProvider extends ServiceProvider
         Authenticate::redirectUsing(fn () => route('login'));
         AuthenticateSession::redirectUsing(fn () => route('login'));
         AuthenticationException::redirectUsing(fn () => route('login'));
+
+        if (config('linkace.http_force_ipv4')) {
+            Http::globalOptions(['curl' => [CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4]]);
+        }
     }
 
     /**
